@@ -69,17 +69,17 @@ WSGI_APPLICATION = 'event_cnfig.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.sqlite3',
-#         'NAME': BASE_DIR / 'db.sqlite3',
-#     }
-# }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
 
 # DATABASES = {
 #     'default': {
 #         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'event_test',
+#         'NAME': 'db-1',
 #         'USER': 'postgres',
 #         'PASSWORD': 'password',
 #         'HOST': 'localhost',
@@ -89,13 +89,13 @@ WSGI_APPLICATION = 'event_cnfig.wsgi.application'
 
 # for development 
 
-DATABASES = {
-    'default': dj_database_url.config(
-        # Replace this value with your local database's connection string.
-        default=config('DATABASE_POSTGRESS'),
-        conn_max_age=600
-    )
-}
+# DATABASES = {
+#     'default': dj_database_url.config(
+#         # Replace this value with your local database's connection string.
+#         default=config('DATABASE_POSTGRESS'),
+#         conn_max_age=600
+#     )
+# }
 
 
 
@@ -162,4 +162,4 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
 
 # for frontend url
 
-FRONTEND_URL='https://event-management-t7x2.onrender.com/'
+FRONTEND_URL='http://127.0.0.1:8000/'
