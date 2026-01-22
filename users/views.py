@@ -1,6 +1,6 @@
 from django.shortcuts import render,redirect
 from django.contrib.auth.models import User,Group
-from .forms import UserRegisterForm,CreateGroupForm,AssignRole
+from .forms import UserRegisterForm,CreateGroupForm,AssignRole,CustomPasswordChangeForm
 from django.contrib.auth import authenticate,login,logout
 from django.http import HttpResponse
 from django.contrib import messages
@@ -8,6 +8,12 @@ from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.decorators import login_required,user_passes_test, permission_required
 from event_app.views import is_admin
 from django.db.models import Prefetch
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.contrib.auth.views import PasswordChangeView,PasswordChangeDoneView
+from django.urls import reverse_lazy
+from django.views.generic import DetailView
+from django.contrib.auth.mixins import PermissionRequiredMixin, LoginRequiredMixin
+from django.views import View
 
 # Create your views here.
 def sign_up(request):
@@ -25,16 +31,30 @@ def sign_up(request):
     return render(request,'registation/sign-up.html',{'form':form})
 
 def sign_in(request):
+    next_page=request.GET.get('next')
+    if not url_has_allowed_host_and_scheme(next_page, allowed_hosts={request.get_host()}):
+        next_page = 'guest-page'
+    
     if request.method=='POST':
         u=request.POST.get('username',None)
         p=request.POST.get('password',None)
+        
+        
 
         user=authenticate(request=request,username=u,password=p)
         if user:
             login(request,user)
-            return redirect('guest-page')
+            return redirect(next_page)
         messages.error(request,'Invalid Username or Password')
     return render(request,'registation/sign-in.html')
+
+class ChangePassword(PasswordChangeView):
+    template_name = 'registation/password_change_form.html'
+    success_url = reverse_lazy('users:password_change_done')
+    form_class=CustomPasswordChangeForm
+
+class ChangePasswordDone(PasswordChangeDoneView):
+    template_name='registation/password_change_done.html'
 
 
 def activate_user(request,id,token):
@@ -161,3 +181,40 @@ def user_list(request):
         'page':'user-list'
     }
     return render(request,'user/user-list.html',context)
+
+class ProfileView(LoginRequiredMixin,DetailView):
+    
+    model=User
+    template_name='registation/profile.html'
+    context_object_name='user'
+
+    def get_object(self, queryset = None):
+        
+        return self.request.user
+        
+
+class EditProfile(View):
+    template_name = 'registation/edit-profile.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'user': request.user})
+
+    def post(self, request):
+        user = request.user
+        profile = user.profile
+
+        # Update user info
+        user.first_name = request.POST.get('first_name', user.first_name)
+        user.last_name = request.POST.get('last_name', user.last_name)
+        user.username = request.POST.get('username', user.username)
+        user.email = request.POST.get('email', user.email)
+        user.save()
+
+        # Update profile info
+        profile.bio = request.POST.get('bio', profile.bio)
+        if 'image' in request.FILES:
+            profile.image = request.FILES['image']
+        profile.save()
+
+        messages.success(request, "Profile updated successfully!")
+        return redirect('users:edit-profile')

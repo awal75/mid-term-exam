@@ -4,6 +4,7 @@ from django.contrib.auth.models import User,Group
 from django.dispatch import receiver
 from django.conf import settings
 from django.core.mail import send_mail
+from .models import Profile
 
 
 # @receiver(post_save,sender=User)
@@ -36,4 +37,10 @@ def assign_role(sender,instance,created,**kwargs):
         user_group,create=Group.objects.get_or_create(name='User')
         instance.groups.add(user_group)
         instance.save()
+
+@receiver(post_save,sender=User)
+def profile_create(sender,instance,created,**kwargs):
+
+    if created:
+        Profile.objects.create(user=instance)
 

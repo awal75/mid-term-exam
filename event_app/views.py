@@ -7,6 +7,10 @@ from datetime import datetime
 from django.db.models import Q, Prefetch,Count
 from django.contrib.auth.models import User,Group
 from django.contrib.auth.decorators import permission_required,login_required,user_passes_test
+from django.views.generic import CreateView,UpdateView,DeleteView,ListView
+from event_app.models import Event,Category,Asset
+from django.contrib.auth.mixins import PermissionRequiredMixin, LoginRequiredMixin
+from django.urls import reverse_lazy
 
 
 # Create your views here.
@@ -61,6 +65,56 @@ def create_event(request):
         return render(request,'register_form/create-event.html',context)
     return redirect('create-category')
 
+# 1 number class base view
+class CreateEvent(LoginRequiredMixin,PermissionRequiredMixin,CreateView):
+    login_url='users:sign-in'
+    permission_required='event_app.add_event'
+
+
+    model=Event
+    form_class=EventForm
+    template_name='register_form/create-event.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not Category.objects.exists():
+            return redirect('create-category')
+        return super().dispatch(request, *args, **kwargs)
+    
+    def get_context_data(self, **kwargs):
+        context= super().get_context_data(**kwargs)
+        context['forms']=context.pop('form')
+        print(context)
+        context['forms_image']=AssetForm()
+        role='Guest'
+        if self.request.user.is_authenticated:
+            if is_admin(self.request.user):
+                role='Admin'
+            elif is_organizer(self.request.user):
+                role='Organizer'
+
+        context['role']=role
+        context['page']='create-event'
+        return context
+    
+    def post(self, request, *args, **kwargs):
+            self.object=None
+            event_form=self.get_form()
+            event_image=AssetForm(request.POST,request.FILES)
+            
+            if  event_form.is_valid() and event_image.is_valid():
+
+                event=event_form.save()
+                event_asset=event_image.save(commit=False)
+                event_asset.event=event
+                event_asset.save()
+
+
+                messages.success(request,'Add Event Successfully')
+
+            return self.render_to_response(self.get_context_data(forms=event_form,event_image=event_image))
+        
+
+
 def check_exits_category(category_name):
     return Category.objects.filter(category_name=category_name).exists()
 
@@ -93,6 +147,39 @@ def create_category(request):
     }
     return render(request,'register_form/create-category.html',context)
 
+
+#  2nd class base view
+class CreateCategory(LoginRequiredMixin,PermissionRequiredMixin,CreateView):
+    login_url='users:sign-in'
+    permission_required='event_app.add_category'
+    model=Category
+    form_class=EventCategoryModelForm
+    template_name='register_form/create-category.html'
+
+    def get_context_data(self, **kwargs):
+        context= super().get_context_data(**kwargs)
+        context['forms']=context.pop('form')
+        context['page']='create-category'
+        role=''
+        if self.request.user.is_authenticated:
+            if is_admin(self.request.user):
+                role='Admin'
+            elif is_organizer(self.request.user):
+                role='Organizer'
+        return context
+    
+    def post(self, request, *args, **kwargs):
+        self.object=None
+        form=self.get_form()
+        if form.is_valid():
+            category=form.save(commit=False)
+            if not check_exits_category(category.category_name):
+                category.save()
+                messages.success(request,'Add Category Successfully')
+                return redirect('create-category')
+            messages.error(request,'This category already exits')
+
+        return self.render_to_response(self.get_context_data(forms=form))
 
 @login_required(login_url='users:sign-in')
 @permission_required('event_app.change_event',login_url='guest-page')
@@ -131,6 +218,46 @@ def edit_event(request,id):
     }
     return render(request,'register_form/create-event.html',context)
 
+# 3rd class base view 
+class EditEvent(LoginRequiredMixin,PermissionRequiredMixin,UpdateView):
+    login_url='users:sign-in'
+    permission_required='event_app.change_event'
+
+    model=Event
+    form_class=EventForm
+    template_name='register_form/create-event.html'
+    pk_url_kwarg = 'id'
+
+    def get_context_data(self, **kwargs):
+        context= super().get_context_data(**kwargs)
+        context['forms']=context.pop('form')
+        context['forms_image']=AssetForm(self.request.POST,self.request.FILES,instance=self.object.asset)
+        context['page']='update-event'
+        role=''
+        if self.request.user.is_authenticated:
+            if is_admin(self.request.user):
+                role='Admin'
+            elif is_organizer(self.request.user):
+                role='Organizer'
+
+        context['role']=role
+
+        return context
+    
+    def post(self, request, *args, **kwargs):
+        self.object=self.get_object()
+        forms=self.get_form()
+        assetForm=AssetForm(self.request.POST,self.request.FILES,instance=self.object.asset)
+
+        if  forms.is_valid() and assetForm.is_valid():
+            forms.save()
+            assetForm.save()
+            messages.success(request,'Successfully Update Event ')
+
+        return self.render_to_response(self.get_context_data(forms=forms,forms_image=assetForm))
+
+
+
 
 @login_required(login_url='users:sign-in')
 @permission_required('event_app.delete_event',login_url='guest-page')
@@ -138,6 +265,18 @@ def delete_event(request,id):
     Event.objects.get(id=id).delete()
     messages.success(request,f'id-->>{id} Event Delete Successfully')
     return redirect('events')
+
+# 4th class 
+
+class DeleteEvent(LoginRequiredMixin,PermissionRequiredMixin,DeleteView):
+    login_url='users:sign-in'
+    permission_required='event_app.delete_event'
+    model=Event
+    pk_url_kwarg='id'
+    success_url=reverse_lazy('events')
+    template_name='delete/delete.html'
+
+
 
 
 # for all users/guest
@@ -179,6 +318,52 @@ def events(request):
     }
 
     return render(request, 'events/event_list.html', context) #home_page/events
+
+# class 5 
+class AllEvents(ListView):
+    model=Event
+    template_name='events/event_list.html'
+    context_object_name='events'
+    ordering=['date','time']
+
+    def get_queryset(self):
+        category_get = self.request.GET.get('category', 'all')
+        search = self.request.GET.get('search','all')
+        now = datetime.now()
+        
+        events = Event.objects.select_related('asset').prefetch_related(Prefetch('category', queryset=Category.objects.only('category_name')),'participants').annotate(total_participants=Count('participants')).filter(
+        Q(date__gt=now.date()) |
+        Q(date=now.date() , time__gte=now.time())
+        ).order_by(*self.ordering)
+
+        if category_get != 'all':
+            events = events.filter(category__category_name=category_get)
+
+        if search != 'all':
+            events = events.filter(
+                Q(title__icontains=search) |
+                Q(category__category_name__icontains=search)
+            ).distinct()
+        
+        
+        return events
+
+    def get_context_data(self, **kwargs):
+        context= super().get_context_data(**kwargs)
+        print(context)
+        context['event_categorys'] = Category.objects.all().only('category_name').distinct()
+        context['page']="events"
+
+        role='Guest'
+        if self.request.user.is_authenticated:
+            if is_admin(self.request.user):
+                role='Admin'
+            elif is_organizer(self.request.user):
+                role='Organizer'
+
+        context['role']=role
+
+        return context
 
 # for all users/guest
 def past_events(request):

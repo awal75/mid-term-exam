@@ -1,5 +1,6 @@
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import UserCreationForm,PasswordChangeForm
 from django.contrib.auth.models import User,Group,Permission
+from django.contrib.auth import update_session_auth_hash
 from django import forms
 import re
 
@@ -133,3 +134,6 @@ class AssignRole(StyledFormMixin,forms.Form):
         super().__init__(*args,**kwargs)
         self.apply_styled_widgets()
 
+
+class CustomPasswordChangeForm(StyledFormMixin,PasswordChangeForm):
+    pass

@@ -84,10 +84,10 @@
                             </div>
                             <div class="flex gap-1">
                                 {% if role == "Organizer" or role == 'Admin' %}
-                                <a href='{% url "delete-event" event.id %}' class="cursor-pointer bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
+                                <a href='{% url "delete-event-CBsV" event.id %}' class="cursor-pointer bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
                                 Delete
                                 </a>
-                                <a href='{% url "update-event" event.id %}' class="cursor-pointer bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
+                                <a href='{% url "update-event-CBsV" event.id %}' class="cursor-pointer bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300 transform hover:scale-105">
                                 Update
                                 </a>
                                 {% else %}
